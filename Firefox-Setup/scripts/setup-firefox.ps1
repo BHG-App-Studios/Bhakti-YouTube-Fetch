@@ -18,9 +18,8 @@ if ($archiveHeader -match '^version https://git-lfs.github.com/spec/') {
     throw 'Firefox.zip is a Git LFS pointer instead of the real archive.'
 }
 
-if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-    throw 'winget is not available on this Windows runner.'
-}
+# Ensure TLS 1.2+ when downloading the installer on Windows PowerShell 5.1.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 # --- Step 1: Uninstall existing Firefox & clear old profile data ---
 
@@ -47,30 +46,43 @@ if (Test-Path -LiteralPath $mozillaDirectory) {
     Remove-Item -LiteralPath $mozillaDirectory -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# --- Step 2: Fresh Install Firefox 157.0 ---
+# --- Step 2: Fresh Install Firefox 162.0 ---
 
-Write-Host 'Installing Firefox 157.0 via winget...'
-$wingetArguments = @(
-    'install'
-    '-e'
-    '--id', 'Mozilla.Firefox'
-    '-v', '157.0'
-    '--silent'
-    '--accept-package-agreements'
-    '--accept-source-agreements'
-    '--disable-interactivity'
-)
+$targetVersion = '162.0'
+$installerUrl = "https://download.mozilla.org/?product=firefox-$targetVersion-SSL&os=win64&lang=en-US"
+$installerPath = Join-Path ([System.IO.Path]::GetTempPath()) "Firefox-Setup-$targetVersion.exe"
 
-Write-Host "Running: winget $($wingetArguments -join ' ')"
-$process = Start-Process `
-    -FilePath 'winget.exe' `
-    -ArgumentList $wingetArguments `
-    -NoNewWindow `
-    -Wait `
-    -PassThru
+Write-Host "Downloading Firefox $targetVersion installer from Mozilla..."
+try {
+    $previousProgressPreference = $ProgressPreference
+    $ProgressPreference = 'SilentlyContinue'
+    try {
+        Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing
+    }
+    finally {
+        $ProgressPreference = $previousProgressPreference
+    }
 
-if ($process.ExitCode -ne 0) {
-    throw "Firefox installation failed with winget exit code $($process.ExitCode)."
+    if (-not (Test-Path -LiteralPath $installerPath -PathType Leaf)) {
+        throw "Downloaded Firefox installer was not found: $installerPath"
+    }
+
+    Write-Host "Installing Firefox $targetVersion silently..."
+    $process = Start-Process `
+        -FilePath $installerPath `
+        -ArgumentList '/S' `
+        -NoNewWindow `
+        -Wait `
+        -PassThru
+
+    if ($process.ExitCode -ne 0) {
+        throw "Firefox installation failed with installer exit code $($process.ExitCode)."
+    }
+}
+finally {
+    if (Test-Path -LiteralPath $installerPath -PathType Leaf) {
+        Remove-Item -LiteralPath $installerPath -Force -ErrorAction SilentlyContinue
+    }
 }
 
 $firefoxCandidates = @(
