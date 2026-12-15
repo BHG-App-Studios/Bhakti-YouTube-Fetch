@@ -33,7 +33,6 @@ CHANNEL_IDS = [
     "UCBAvMHZO3BIfMMhOK9LMOYQ",
     "UCpSTRmTFY7pCzdeHJwAiAEg",
     "UC7Uo3euG3IA0yBlQyIXDcUA",
-    "UCmX4QOJHAu2vni7nuGmNT5A",
     "UCL0cLclH8j_qGjQhnn_5skg",
     "UCLIryeFjYeiEtpqNETz_Ydg",
     "UCMGxP9tdDh7yOcd-H8pbfqQ",
